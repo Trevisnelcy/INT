@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Formulaire de Paiement & Météo</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .card {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 420px;
+        }
+
+        /* Widget Météo */
+        .weather-box {
+            background: linear-gradient(135deg, #007bb5, #00c6ff);
+            color: #ffffff;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .weather-box h3 {
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+
+        .weather-temp {
+            font-size: 26px;
+            font-weight: bold;
+        }
+
+        .card h2 {
+            text-align: center;
+            color: #1c1e21;
+            margin-bottom: 8px;
+        }
+
+        .card p {
+            text-align: center;
+            color: #606770;
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: #4b4f56;
+            font-size: 14px;
+        }
+
+        .form-group input, 
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccd0d5;
+            border-radius: 6px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus, 
+        .form-group select:focus {
+            border-color: #25D366;
+        }
+
+        .btn-whatsapp {
+            width: 100%;
+            padding: 14px;
+            background-color: #25D366;
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .btn-whatsapp:hover {
+            background-color: #128C7E;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <!-- Section Météo -->
+    <div class="weather-box">
+        <h3 id="weatherCity">Chargement Météo...</h3>
+        <div class="weather-temp" id="weatherTemp">-- °C</div>
+        <div id="weatherDesc">---</div>
+    </div>
+
+    <h2>Formulaire de Paiement</h2>
+    <p>Remplissez vos informations pour valider la commande.</p>
+
+    <!-- Formulaire -->
+    <form id="paymentForm" onsubmit="processForm(event)">
+        <div class="form-group">
+            <label for="name">Nom complet</label>
+            <input type="text" id="name" required placeholder="Ex: Jean Dupont">
+        </div>
+
+        <div class="form-group">
+            <label for="email">Adresse E-mail</label>
+            <input type="email" id="email" required placeholder="Ex: jean@example.com">
+        </div>
+
+        <div class="form-group">
+            <label for="amount">Montant ($)</label>
+            <input type="number" id="amount" min="1" step="any" required placeholder="Ex: 50">
+        </div>
+
+        <div class="form-group">
+            <label for="method">Moyen de paiement</label>
+            <select id="method" required>
+                <option value="Mobile Money">Mobile Money</option>
+                <option value="Virement Bancaire">Virement Bancaire</option>
+                <option value="Carte Bancaire">Carte Bancaire</option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn-whatsapp" id="submitBtn">
+            Payer et Envoyer via WhatsApp
+        </button>
+    </form>
+</div>
+
+<script>
+    // PARAMÈTRES À CONFIGURER :
+    const phoneNumber = "25700000000"; // Remplacez par votre numéro WhatsApp (format int.)
+    const googleSheetUrl = "https://script.google.com/macros/s/VOTRE_SCRIPT_ID/exec"; // Collez l'URL de votre Apps Script
+
+    // 1. Détection automatique de la Météo (API Open-Meteo)
+    async function getWeather() {
+        try {
+            // Coordonnées de Bujumbura (Latitude: -3.38, Longitude: 29.36)
+            const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=-3.38&longitude=29.36&current_weather=true');
+            const data = await res.json();
+            
+            document.getElementById('weatherCity').innerText = "Météo à Bujumbura";
+            document.getElementById('weatherTemp').innerText = `${Math.round(data.current_weather.temperature)} °C`;
+            document.getElementById('weatherDesc').innerText = `Vent: ${data.current_weather.windspeed} km/h`;
+        } catch (e) {
+            document.getElementById('weatherCity').innerText = "Météo indisponible";
+        }
+    }
+    getWeather();
+
+    // 2. Traitement du paiement (Google Sheet + Redirection WhatsApp)
+    async function processForm(e) {
+        e.preventDefault();
+
+        const btn = document.getElementById('submitBtn');
+        btn.innerText = "Traitement...";
+        btn.disabled = true;
+
+        const data = {
+            name: document.getElementById('name').value,
+            email: document.getElementById('email').value,
+            amount: document.getElementById('amount').value,
+            method: document.getElementById('method').value
+        };
+
+        // Envoi des données vers Google Sheet
+        try {
+            await fetch(googleSheetUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } catch (err) {
+            console.error("Erreur enregistrement Google Sheet", err);
+        }
+
+        // Création du message WhatsApp
+        const msg = `*NOUVEAU PAIEMENT REÇU*\n\n` +
+                    `*Nom:* ${data.name}\n` +
+                    `*Email:* ${data.email}\n` +
+                    `*Montant:* ${data.amount} $\n` +
+                    `*Méthode:* ${data.method}\n\n` +
+                    `Je viens d'effectuer le formulaire. Merci de valider ma transaction.`;
+
+        // Ouverture de WhatsApp
+        const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(msg)}`;
+        
+        btn.innerText = "Payer et Envoyer via WhatsApp";
+        btn.disabled = false;
+
+        window.open(whatsappUrl, '_blank');
+    }
+</script>
+
+</body>
+</html>
